@@ -1,45 +1,65 @@
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 
-// Primitive ref for input field
+// Primitive refs for input fields
 const newItem = ref('')
+const newQuantity = ref(1)
 
 // Reactive object for inventory state
 const inventory = reactive({
   items: [],
-  totalCount: 0
 })
+
+// Computed total count (sum of all quantities)
+const totalCount = computed(() => 
+  inventory.items.reduce((sum, item) => sum + item.quantity, 0)
+)
 
 // Add item to inventory
 const addItem = () => {
-  if (newItem.value.trim()) {
+  if (newItem.value.trim() && newQuantity.value > 0) {
     inventory.items.push({
       id: Date.now(),
       name: newItem.value.trim(),
+      quantity: newQuantity.value,
       createdAt: new Date().toLocaleTimeString()
     })
-    inventory.totalCount = inventory.items.length
     newItem.value = '' // Reset input using .value
+    newQuantity.value = 1 // Reset quantity
   }
 }
 
 // Remove item from inventory
 const removeItem = (id) => {
   inventory.items = inventory.items.filter(item => item.id !== id)
-  inventory.totalCount = inventory.items.length
+}
+
+// Increment quantity
+const incrementQuantity = (id) => {
+  const item = inventory.items.find(item => item.id === id)
+  if (item) {
+    item.quantity++
+  }
+}
+
+// Decrement quantity
+const decrementQuantity = (id) => {
+  const item = inventory.items.find(item => item.id === id)
+  if (item && item.quantity > 1) {
+    item.quantity--
+  }
 }
 
 // Simulate API fetch in onMounted
 onMounted(() => {
   // Simulated API data fetch
   const initialItems = [
-    { id: 1, name: 'Laptop', createdAt: '10:00:00 AM' },
-    { id: 2, name: 'Mouse', createdAt: '10:05:00 AM' },
-    { id: 3, name: 'Keyboard', createdAt: '10:10:00 AM' }
+    { id: 1, name: 'Laptop', quantity: 5, createdAt: '10:00:00 AM' },
+    { id: 2, name: 'Mouse', quantity: 12, createdAt: '10:05:00 AM' },
+    { id: 3, name: 'Keyboard', quantity: 8, createdAt: '10:10:00 AM' }
   ]
   
   inventory.items = initialItems
-  inventory.totalCount = initialItems.length
 })
 
 // Handle Enter key press
@@ -51,213 +71,249 @@ const handleKeyup = (event) => {
 </script>
 
 <template>
-  <div class="app-container">
-    <header class="header">
-      <h1>📦 Inventory Tracker</h1>
-      <p class="subtitle">Manage your items without page refreshes</p>
-    </header>
+  <div class="min-vh-100 bg-dark-grid py-5">
+    <!-- Animated Grid Background -->
+    <div class="grid-background"></div>
 
-    <main class="content">
-      <!-- Input Section -->
-      <div class="input-section">
-        <input
-          v-model="newItem"
-          @keyup="handleKeyup"
-          type="text"
-          placeholder="Add new item..."
-          class="input-field"
-        />
-        <button @click="addItem" class="btn-add">ADD</button>
+    <!-- Header -->
+    <div class="container position-relative">
+      <div class="text-center mb-5">
+        <h1 class="display-4 fw-bold text-white mb-2">
+          INVENTORY TRACKER
+        </h1>
+        <p class="lead text-white-50">Manage your items without page refreshes</p>
       </div>
 
-      <!-- Stats -->
-      <div class="stats">
-        <span class="stat-badge">{{ inventory.totalCount }} Items</span>
-      </div>
+      <!-- Main Card -->
+      <div class="row">
+        <div class="col-md-8 offset-md-2">
+          <div class="card shadow-lg border-0 card-dark">
+            <div class="card-body p-4">
+              <!-- Input Section -->
+              <div class="mb-4">
+                <div class="input-group mb-3">
+                  <input
+                    v-model="newItem"
+                    @keyup="handleKeyup"
+                    type="text"
+                    placeholder="Item name..."
+                    class="form-control form-control-lg input-dark"
+                  />
+                </div>
+                <div class="input-group">
+                  <span class="input-group-text input-group-dark">quantity</span>
+                  <input
+                    v-model.number="newQuantity"
+                    @keyup="handleKeyup"
+                    type="number"
+                    min="1"
+                    placeholder="1"
+                    class="form-control input-dark"
+                  />
+                  <button
+                    @click="addItem"
+                    class="btn btn-primary px-4"
+                  >
+                    <i class="bi bi-plus-lg"></i> ADD
+                  </button>
+                </div>
+              </div>
 
-      <!-- Items List -->
-      <div class="items-list">
-        <transition-group name="list" tag="div">
-          <div
-            v-for="item in inventory.items"
-            :key="item.id"
-            class="item-card"
-          >
-            <div class="item-content">
-              <h3 class="item-name">{{ item.name }}</h3>
-              <p class="item-time">Added: {{ item.createdAt }}</p>
+              <!-- Stats Badge -->
+              <div class="d-flex justify-content-center mb-4 gap-5">
+                <span class="badge bg-primary fs-6 px-3 py-2 text-white">
+                  {{ totalCount }} TOTAL
+                </span>
+                <span class="badge bg-primary fs-6 px-3 py-2 text-white">
+                  {{ inventory.items.length }} UNIQUE
+                </span>
+              </div>
+
+              <!-- Items List -->
+              <div class="list-group list-group-dark">
+                <transition-group name="list" tag="div" class="w-100">
+                  <div
+                    v-for="item in inventory.items"
+                    :key="item.id"
+                    class="list-group-item list-group-item-dark item-card"
+                  >
+                    <div class="row align-items-center">
+                      <div class="col-md-6">
+                        <h6 class="mb-1 fw-bold text-white">{{ item.name }}</h6>
+                        <small class="text-info">Added: {{ item.createdAt }}</small>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="d-flex justify-content-end align-items-center gap-2">
+                          <!-- Quantity Controls -->
+                          <div class="quantity-control">
+                            <button
+                              @click="decrementQuantity(item.id)"
+                              class="btn btn-sm btn-outline-secondary qty-btn"
+                            >
+                              −
+                            </button>
+                            <span class="qty-display">{{ item.quantity }}</span>
+                            <button
+                              @click="incrementQuantity(item.id)"
+                              class="btn btn-sm btn-outline-secondary qty-btn"
+                            >
+                              +
+                            </button>
+                          </div>
+                          <!-- Remove Button -->
+                          <button
+                            @click="removeItem(item.id)"
+                            class="btn btn-sm btn-outline-danger"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </transition-group>
+
+                <!-- Empty State -->
+                <div
+                  v-if="inventory.items.length === 0"
+                  class="list-group-item list-group-item-dark text-center text-muted py-5"
+                >
+                  <p class="mb-0">No items yet. Add one to get started!</p>
+                </div>
+              </div>
             </div>
-            <button
-              @click="removeItem(item.id)"
-              class="btn-remove"
-            >
-              ✕
-            </button>
           </div>
-        </transition-group>
-
-        <div v-if="inventory.items.length === 0" class="empty-state">
-          <p>No items yet. Add one to get started!</p>
         </div>
       </div>
-    </main>
+    </div>
   </div>
 </template>
 
 <style scoped>
-* {
-  box-sizing: border-box;
+/* Dark Grid Background */
+.bg-dark-grid {
+  position: relative;
+  background: #0a0e27;
+  overflow: hidden;
 }
 
-.app-container {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  padding: 20px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+.grid-background {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image:
+    linear-gradient(rgba(30, 144, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 144, 255, 0.1) 1px, transparent 1px);
+  background-size: 50px 50px;
+  pointer-events: none;
+  z-index: 0;
+  animation: gridFloat 20s linear infinite;
 }
 
-.header {
-  text-align: center;
-  color: white;
-  margin-bottom: 40px;
+@keyframes gridFloat {
+  0% {
+    transform: translate(0, 0);
+  }
+  100% {
+    transform: translate(50px, 50px);
+  }
 }
 
-.header h1 {
-  font-size: 2.5rem;
-  margin: 0;
-  font-weight: 700;
+.grid-background::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 20% 50%, rgba(30, 144, 255, 0.1) 0%, transparent 50%),
+              radial-gradient(circle at 80% 80%, rgba(0, 255, 200, 0.05) 0%, transparent 50%);
+  pointer-events: none;
 }
 
-.subtitle {
-  font-size: 1rem;
-  margin: 8px 0 0 0;
-  opacity: 0.9;
+/* Dark Theme Styling */
+.card-dark {
+  background: rgba(20, 30, 60, 0.8) !important;
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  border: 1px solid rgba(30, 144, 255, 0.2) !important;
 }
 
-.content {
-  max-width: 600px;
-  margin: 0 auto;
+.input-dark {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(30, 144, 255, 0.3) !important;
+  color: #fff !important;
 }
 
-.input-section {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 30px;
+.input-dark::placeholder {
+  color: rgba(255, 255, 255, 0.5) !important;
 }
 
-.input-field {
-  flex: 1;
-  padding: 12px 16px;
-  border: none;
-  border-radius: 8px;
-  font-size: 1rem;
-  outline: none;
-  transition: box-shadow 0.2s;
+.input-dark:focus {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: #1e90ff !important;
+  box-shadow: 0 0 0 0.25rem rgba(30, 144, 255, 0.25) !important;
+  color: #fff !important;
 }
 
-.input-field:focus {
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
+.list-group-dark {
+  background: transparent;
 }
 
-.btn-add {
-  padding: 12px 24px;
-  background: #fff;
-  color: #667eea;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
+.list-group-item-dark {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(30, 144, 255, 0.15) !important;
+  color: #fff;
 }
 
-.btn-add:hover {
+.list-group-item-dark:hover {
+  background-color: rgba(30, 144, 255, 0.1) !important;
+  border-color: rgba(30, 144, 255, 0.3) !important;
+}
+
+/* Form Controls */
+.form-control:focus,
+.form-control-lg:focus {
+  border-color: #1e90ff;
+  box-shadow: 0 0 0 0.25rem rgba(30, 144, 255, 0.25);
+}
+
+.btn-primary {
+  background-color: #1e90ff;
+  border-color: #1e90ff;
+}
+
+.btn-primary:hover {
+  background-color: #0d7fe8;
+  border-color: #0d7fe8;
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 12px rgba(30, 144, 255, 0.4);
 }
 
-.btn-add:active {
+.btn-primary:active {
   transform: translateY(0);
 }
 
-.stats {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 24px;
+.btn-outline-danger:hover {
+  transform: scale(1.05);
 }
 
-.stat-badge {
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
-  padding: 8px 16px;
-  border-radius: 20px;
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.items-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
+/* Item Card Styling */
 .item-card {
-  background: white;
-  padding: 16px;
-  border-radius: 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  transition: transform 0.2s, box-shadow 0.2s;
+  border: none !important;
+  border-bottom: 1px solid rgba(30, 144, 255, 0.1) !important;
+  transition: all 0.3s ease;
+}
+
+.item-card:last-child {
+  border-bottom: none !important;
 }
 
 .item-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-}
-
-.item-content {
-  flex: 1;
-}
-
-.item-name {
-  margin: 0;
-  font-size: 1.1rem;
-  color: #333;
-  font-weight: 600;
-}
-
-.item-time {
-  margin: 4px 0 0 0;
-  font-size: 0.85rem;
-  color: #999;
-}
-
-.btn-remove {
-  background: #ff6b6b;
-  color: white;
-  border: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 1.1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s, transform 0.2s;
-}
-
-.btn-remove:hover {
-  background: #ff5252;
-  transform: scale(1.1);
-}
-
-.empty-state {
-  text-align: center;
-  padding: 40px 20px;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 1.1rem;
+  background-color: rgba(30, 144, 255, 0.15) !important;
+  transform: translateX(4px);
 }
 
 /* Vue Transitions */
@@ -278,5 +334,73 @@ const handleKeyup = (event) => {
 
 .list-move {
   transition: transform 0.3s ease;
+}
+
+.badge {
+  border-radius: 50px;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+}
+
+.position-relative {
+  position: relative;
+  z-index: 1;
+}
+
+/* Quantity Controls */
+.quantity-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: rgba(30, 144, 255, 0.1);
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(30, 144, 255, 0.3);
+}
+
+.qty-btn {
+  min-width: 32px;
+  padding: 4px 8px !important;
+  font-weight: bold;
+  color: #1e90ff !important;
+  border-color: #1e90ff !important;
+  transition: all 0.2s ease;
+}
+
+.qty-btn:hover {
+  background-color: rgba(30, 144, 255, 0.2) !important;
+  transform: scale(1.1);
+}
+
+.qty-display {
+  min-width: 30px;
+  text-align: center;
+  font-weight: bold;
+  color: #00d9ff;
+  font-size: 1rem;
+}
+
+.input-group-dark {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(30, 144, 255, 0.3) !important;
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+
+@media (max-width: 768px) {
+  .display-4 {
+    font-size: 2rem;
+  }
+  
+  .grid-background {
+    background-size: 40px 40px;
+  }
+
+  .row {
+    flex-direction: column;
+  }
+
+  .quantity-control {
+    justify-content: center;
+  }
 }
 </style>
